@@ -1,5 +1,7 @@
 # API Contract
 
+Hospital Management System
+
 Base path: `/api/v1`
 
 Authentication: a JWT is sent in an HttpOnly cookie. The frontend never sees or stores the token.
@@ -28,10 +30,10 @@ Error:
 | POST /auth/logout | logged-in user | none | 200 |
 | GET /auth/me | logged-in user | none | 200 |
 | POST /auth/change-password | logged-in user | old_password, new_password | 200 |
-| GET /students | logged-in user | none | 200 |
-| POST /students | logged-in user | name, roll_no, phone | 201 |
-| PUT /students/{id} | logged-in user | name, roll_no, phone | 200 |
-| DELETE /students/{id} | logged-in user | none | 200 |
+| GET /patients | logged-in user | none | 200 |
+| POST /patients | logged-in user | full_name, age, phone, department | 201 |
+| PUT /patients/{id} | logged-in user | full_name, age, phone, department | 200 |
+| DELETE /patients/{id} | logged-in user | none | 200 |
 | GET /admin/users | admin only | none | 200 |
 
 ## Examples
@@ -78,28 +80,28 @@ Response 200:
 {"success": true, "data": {"hostname": "bscs25105-api", "ip": "192.168.5.20", "db_reachable": true}}
 ```
 
-### Create a student
+### Create a patient
 
-Request: `POST /api/v1/students`
+Request: `POST /api/v1/patients`
 
 ```json
-{"name": "Ali", "roll_no": "BSCS25107", "phone": "03001234567"}
+{"full_name": "Ali Khan", "age": 45, "phone": "03001234567", "department": "Cardiology"}
 ```
 
 Response 201:
 
 ```json
-{"success": true, "data": {"id": 1, "name": "Ali", "roll_no": "BSCS25107", "phone": "03001234567"}}
+{"success": true, "data": {"id": 1, "full_name": "Ali Khan", "age": 45, "phone": "03001234567", "department": "Cardiology"}}
 ```
 
-### List students
+### List patients
 
-Request: `GET /api/v1/students`
+Request: `GET /api/v1/patients`
 
 Response 200:
 
 ```json
-{"success": true, "data": [{"id": 1, "name": "Ali", "roll_no": "BSCS25107", "phone": "03001234567"}]}
+{"success": true, "data": [{"id": 1, "full_name": "Ali Khan", "age": 45, "phone": "03001234567", "department": "Cardiology"}]}
 ```
 
 ## Status codes
