@@ -6,6 +6,7 @@ from functools import wraps
 
 import bcrypt
 import jwt
+from cryptography.fernet import Fernet
 from dotenv import load_dotenv
 from flask import Flask, g, jsonify, request
 from flask_sqlalchemy import SQLAlchemy
@@ -20,12 +21,21 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db = SQLAlchemy(app)
 JWT_SECRET = os.environ["JWT_SECRET"]
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1") == "1"
+fernet = Fernet(os.environ["ENCRYPTION_KEY"].encode())
+
 
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(255), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(10), nullable=False, default="user")
+
+class Patient(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(100), nullable=False)
+    age = db.Column(db.Integer, nullable=False)
+    phone_encrypted = db.Column(db.Text, nullable=False)
+    department = db.Column(db.String(50), nullable=False)
 
 
 def ok(data, status=200):
@@ -66,6 +76,41 @@ def login_required(view):
         g.user = user
         return view(*args, **kwargs)
     return wrapper
+
+def encrypt_text(plain):
+    return fernet.encrypt(plain.encode()).decode()
+
+
+def decrypt_text(token):
+    return fernet.decrypt(token.encode()).decode()
+
+
+def patient_json(p):
+    return {
+        "id": p.id,
+        "full_name": p.full_name,
+        "age": p.age,
+        "phone": decrypt_text(p.phone_encrypted),
+        "department": p.department,
+    }
+
+
+def read_patient_body():
+    body = request.get_json(silent=True) or {}
+    full_name = str(body.get("full_name", "")).strip()
+    department = str(body.get("department", "")).strip()
+    phone = str(body.get("phone", "")).strip()
+    age = body.get("age")
+
+    if not 1 <= len(full_name) <= 100:
+        return None, "Full name must be 1 to 100 characters"
+    if not 1 <= len(department) <= 50:
+        return None, "Department must be 1 to 50 characters"
+    if not re.fullmatch(r"\+?\d{7,15}", phone):
+        return None, "Phone must be 7 to 15 digits"
+    if not isinstance(age, int) or isinstance(age, bool) or not 0 <= age <= 150:
+        return None, "Age must be a whole number from 0 to 150"
+    return {"full_name": full_name, "age": age, "phone": phone, "department": department}, None
 
 
 def db_reachable():
@@ -146,6 +191,59 @@ def logout():
     response.delete_cookie("token")
     return response, status
 
+
+@app.get("/api/v1/patients")
+@login_required
+def list_patients():
+    patients = Patient.query.order_by(Patient.id).all()
+    return ok([patient_json(p) for p in patients])
+
+
+@app.post("/api/v1/patients")
+@login_required
+def create_patient():
+    data, error = read_patient_body()
+    if error:
+        return fail(error, 400)
+    patient = Patient(
+        full_name=data["full_name"],
+        age=data["age"],
+        phone_encrypted=encrypt_text(data["phone"]),
+        department=data["department"],
+    )
+    db.session.add(patient)
+    db.session.commit()
+    return ok(patient_json(patient), 201)
+
+
+@app.put("/api/v1/patients/<int:patient_id>")
+@login_required
+def update_patient(patient_id):
+    patient = db.session.get(Patient, patient_id)
+    if patient is None:
+        return fail("Patient not found", 404)
+    data, error = read_patient_body()
+    if error:
+        return fail(error, 400)
+    patient.full_name = data["full_name"]
+    patient.age = data["age"]
+    patient.phone_encrypted = encrypt_text(data["phone"])
+    patient.department = data["department"]
+    db.session.commit()
+    return ok(patient_json(patient))
+
+
+@app.delete("/api/v1/patients/<int:patient_id>")
+@login_required
+def delete_patient(patient_id):
+    patient = db.session.get(Patient, patient_id)
+    if patient is None:
+        return fail("Patient not found", 404)
+    db.session.delete(patient)
+    db.session.commit()
+    return ok({"message": "Patient deleted"})
+
+    
 with app.app_context():
     db.create_all()
 
