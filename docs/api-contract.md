@@ -33,7 +33,7 @@ Error:
 | GET /patients | logged-in user | none | 200 |
 | POST /patients | logged-in user | full_name, age, phone, department | 201 |
 | PUT /patients/{id} | logged-in user | full_name, age, phone, department | 200 |
-| DELETE /patients/{id} | logged-in user | none | 200 |
+| DELETE /patients/{id} | admin only | none | 200 |
 | GET /admin/users | admin only | none | 200 |
 
 ## Examples

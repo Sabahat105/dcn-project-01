@@ -19,9 +19,12 @@ app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///dev.db")
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db = SQLAlchemy(app)
+
 JWT_SECRET = os.environ["JWT_SECRET"]
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1") == "1"
 fernet = Fernet(os.environ["ENCRYPTION_KEY"].encode())
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class User(db.Model):
@@ -29,6 +32,7 @@ class User(db.Model):
     email = db.Column(db.String(255), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(10), nullable=False, default="user")
+
 
 class Patient(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -44,6 +48,7 @@ def ok(data, status=200):
 
 def fail(message, status):
     return jsonify({"success": False, "error": message}), status
+
 
 def make_token(user):
     now = datetime.datetime.now(datetime.timezone.utc)
@@ -76,6 +81,17 @@ def login_required(view):
         g.user = user
         return view(*args, **kwargs)
     return wrapper
+
+
+def admin_required(view):
+    @wraps(view)
+    @login_required
+    def wrapper(*args, **kwargs):
+        if g.user.role != "admin":
+            return fail("Admins only", 403)
+        return view(*args, **kwargs)
+    return wrapper
+
 
 def encrypt_text(plain):
     return fernet.encrypt(plain.encode()).decode()
@@ -126,10 +142,8 @@ def health():
     return ok({
         "hostname": socket.gethostname(),
         "ip": os.environ.get("LAB_IP", "127.0.0.1"),
-        "db_reachable": db_reachable(),  
+        "db_reachable": db_reachable(),
     })
-
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 @app.post("/api/v1/auth/register")
@@ -234,7 +248,7 @@ def update_patient(patient_id):
 
 
 @app.delete("/api/v1/patients/<int:patient_id>")
-@login_required
+@admin_required
 def delete_patient(patient_id):
     patient = db.session.get(Patient, patient_id)
     if patient is None:
@@ -243,9 +257,17 @@ def delete_patient(patient_id):
     db.session.commit()
     return ok({"message": "Patient deleted"})
 
-    
+
+@app.get("/api/v1/admin/users")
+@admin_required
+def list_users():
+    users = User.query.order_by(User.id).all()
+    return ok([{"id": u.id, "email": u.email, "role": u.role} for u in users])
+
+
 with app.app_context():
     db.create_all()
+
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8000, debug=True)
