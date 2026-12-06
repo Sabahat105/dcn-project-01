@@ -206,6 +206,27 @@ def logout():
     return response, status
 
 
+@app.post("/api/v1/auth/change-password")
+@login_required
+def change_password():
+    body = request.get_json(silent=True) or {}
+    old_password = str(body.get("old_password", ""))
+    new_password = str(body.get("new_password", ""))
+
+    if len(old_password.encode()) > 72 or not bcrypt.checkpw(
+        old_password.encode(), g.user.password_hash.encode()
+    ):
+        return fail("Old password is incorrect", 400)
+    if len(new_password) < 8 or len(new_password.encode()) > 72:
+        return fail("Password must be 8 to 72 characters", 400)
+    if new_password == old_password:
+        return fail("New password must be different", 400)
+
+    g.user.password_hash = bcrypt.hashpw(new_password.encode(), bcrypt.gensalt()).decode()
+    db.session.commit()
+    return ok({"message": "Password changed"})
+
+    
 @app.get("/api/v1/patients")
 @login_required
 def list_patients():
