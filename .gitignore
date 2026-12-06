@@ -17,3 +17,6 @@ venv/
 # development database
 *.db
 *.sqlite3
+
+register.json
+cookies.txt
