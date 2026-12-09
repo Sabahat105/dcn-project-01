@@ -1,0 +1,13 @@
+[Unit]
+Description=Lab API (Flask via gunicorn)
+After=network.target mysql.service
+
+[Service]
+User=ruhmabinteasad
+WorkingDirectory=/home/ruhmabinteasad/backend
+EnvironmentFile=/etc/lab-api.env
+ExecStart=/home/ruhmabinteasad/backend/venv/bin/gunicorn -w 2 -b 192.168.5.20:8000 --access-logfile - app:app
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

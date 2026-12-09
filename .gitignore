@@ -27,3 +27,9 @@ admin_cookies.txt
 wrong_old.json
 change.json
 change_back.json
+# Docker deployment
+.env
+certs/
+*.key
+*.pem
+frontend-dist/
