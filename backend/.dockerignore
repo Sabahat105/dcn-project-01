@@ -1,0 +1,8 @@
+venv/
+__pycache__/
+instance/
+.env
+*.db
+cookies.txt
+admin_cookies.txt
+*.json
